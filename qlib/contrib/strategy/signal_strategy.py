@@ -1,5 +1,15 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+策略实现原理概述
+
+- BaseSignalStrategy：将多种 signal 形式统一为 Signal 接口，策略根据上一期预测信号做决策。
+- TopkDropoutStrategy：依据打分排序选取 TopK 持仓，按买入/卖出规则做定期换仓；可选仅交易可交易标的、
+  最小持有期与涨跌停限制；卖出回笼资金后按风险比例等权分配到买入标的生成订单。
+- WeightStrategyBase：抽象“目标权重 -> 订单列表”的流程，交由 OrderGenerator 处理成交价、交易单位与可交易性。
+- EnhancedIndexingStrategy：读取风险模型与基准权重，在可交易/黑名单约束下调用增强指数优化器求解权重，
+  并转为目标持仓权重以生成交易订单。
+"""
 import os
 import copy
 import warnings

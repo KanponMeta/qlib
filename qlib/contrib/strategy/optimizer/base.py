@@ -1,5 +1,10 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+策略实现原理概述
+
+- BaseOptimizer 定义组合优化器的统一调用接口，供不同优化器实现具体求解逻辑。
+"""
 
 import abc
 

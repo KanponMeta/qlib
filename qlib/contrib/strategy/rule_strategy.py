@@ -1,5 +1,14 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+策略实现原理概述
+
+- TWAPStrategy：在给定交易区间内把外部订单均匀拆分为多步执行，考虑交易单位取整，并在最后一步收敛剩余量。
+- SBBStrategyBase/SBBStrategyEMA：以相邻两根 bar 为单位预测趋势，交替加速/减速成交进度以改善执行价格。
+- ACStrategy：基于波动率信号在 TWAP 与 Almgren-Chriss 风格的最优执行之间切换，按剩余期限动态分配成交量。
+- RandomOrderStrategy：在指定市场与交易窗口中按采样比例与成交量比例随机生成订单。
+- FileOrderStrategy：从文件加载预期订单，按时间索引输出当日订单列表。
+"""
 from pathlib import Path
 import warnings
 import numpy as np

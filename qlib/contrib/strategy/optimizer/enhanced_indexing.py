@@ -1,5 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+策略实现原理概述
+
+- EnhancedIndexingOptimizer 以“超额收益 - 跟踪误差”为目标，加入基准偏离、
+  因子暴露、换手与强制持有/卖出等约束，使用 CVX 优化求解权重；
+  若优化失败则回退到当前持仓权重。
+"""
 
 import numpy as np
 import cvxpy as cp

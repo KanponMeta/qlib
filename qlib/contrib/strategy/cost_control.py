@@ -1,7 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 """
-This strategy is not well maintained
+策略实现原理概述
+
+- SoftTopkStrategy：基于 TopK 信号集合构建目标权重，在当前持仓中对非 TopK 标的逐步减仓，
+  通过“先填充”或“均分”规则将释放的权重回补到 TopK 标的，同时限制单只股票的最大卖出权重。
+
+备注：该策略维护较少，使用时请结合具体需求评估。
 """
 
 

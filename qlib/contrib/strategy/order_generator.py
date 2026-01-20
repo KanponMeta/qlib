@@ -2,7 +2,14 @@
 # Licensed under the MIT License.
 
 """
-This order generator is for strategies based on WeightStrategyBase
+策略实现原理概述
+
+该模块为基于 WeightStrategyBase 的策略提供“目标权重 -> 订单列表”的生成逻辑：
+
+- OrderGenWInteract：基于交易日价格与可交易性计算可交易价值，考虑风险比例和交易成本，
+  生成目标持仓并与当前持仓对比得到买卖订单。
+- OrderGenWOInteract：在无法使用交易日实时信息时，使用预测日收盘价或当前持仓价格估算目标持仓，
+  然后生成目标订单；对不可交易且未持有标的会直接跳过。
 """
 from ...backtest.position import Position
 from ...backtest.exchange import Exchange

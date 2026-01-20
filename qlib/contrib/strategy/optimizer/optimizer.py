@@ -1,5 +1,11 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+策略实现原理概述
+
+- PortfolioOptimizer 支持 GMV/MVO/RP/INV 等基础组合优化方法，约束无空头与全投资，
+  可选换手限制与 L2 正则；通过数值优化求解权重分配。
+"""
 
 
 import warnings
