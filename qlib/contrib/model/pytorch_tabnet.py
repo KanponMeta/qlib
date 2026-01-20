@@ -1,5 +1,19 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+
+"""
+实现原理
+
+该模块实现 TabNet 模型，包含编码器（TabNet）与解码器（TabNet_Decoder），支持
+自监督预训练与有监督微调。TabNet 通过多步决策结构与稀疏注意力掩码，逐步选择
+重要特征并生成稀疏表示，从而实现可解释的表格建模。
+
+预训练阶段对输入特征做随机掩码并用解码器重建被掩码部分，损失为重建误差；
+微调阶段在编码器输出上附加线性层进行预测。训练流程支持早停与保存最佳权重。
+
+推理阶段按 batch 前向计算并输出对齐索引的 `Series`。该实现强调特征选择与稀疏性，
+适用于高维金融因子数据。
+"""
 from __future__ import division
 from __future__ import print_function
 

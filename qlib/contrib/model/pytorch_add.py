@@ -1,6 +1,22 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+ADD（Adversarial Data Debiasing）模型将预测任务分解为“超额收益预测”与
+“市场状态分类”两条路径，并通过对抗学习抑制两者之间的泄漏。模型包含两路编码器
+（excess/market），分别输出预测头与对抗头；对抗分支使用梯度反转层（RevGrad）
+迫使表征去除与另一任务相关的信息，从而提升泛化与鲁棒性。
+
+训练流程先根据训练集计算市场收益阈值，将日均收益离散为三分类标签；随后以
+重构损失 + 预测损失 + 对抗损失的加权和优化模型。编码器输出不仅用于预测，
+还用于解码器进行序列重构，以稳定表示学习。
+
+推理阶段输出超额收益预测（excess）。该实现还支持加载预训练 LSTM/GRU 权重，
+用于初始化编码器以加速收敛。
+"""
+
 from __future__ import division
 from __future__ import print_function
 

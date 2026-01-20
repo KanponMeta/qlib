@@ -1,6 +1,19 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块是面向时序数据加载器的 ALSTM 版本。与非 `_ts` 版本不同，它直接处理
+`DatasetH` 生成的时间序列样本，输入已是 [N, T, F] 形式，避免手动 reshape。
+
+模型结构包含：输入投影层 + RNN（GRU/LSTM） + 注意力网络。注意力对时间步
+进行加权汇聚，与最后隐状态拼接后输出预测，使模型既保留末端趋势又关注关键时刻。
+
+训练阶段支持样本权重与早停，损失默认 MSE。推理阶段按 batch 预测并保持索引对齐。
+该实现适合高频或长序列场景下的时序信号建模。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

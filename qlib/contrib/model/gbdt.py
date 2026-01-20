@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块封装了 LightGBM 的梯度提升树回归/分类模型，并与 Qlib 的数据集接口对齐。
+核心思想是以加法模型迭代拟合残差，通过多棵决策树逐步逼近目标函数。`loss`
+决定优化目标（如 MSE 或二分类），其余参数透传给 LightGBM 以控制树结构与正则。
+
+训练时按 `DatasetH` 的分段准备训练/验证数据，并把标签压成一维数组以适配
+LightGBM 的接口；`Reweighter` 可对样本加权。模型使用 `lgb.train` 完成迭代，
+支持早停与评估指标记录，并将训练/验证的评估曲线写入 Qlib 的实验记录器。
+
+推理阶段把测试特征转为矩阵后调用 LightGBM 预测，输出与索引对齐的 `Series`。
+该实现还提供 `finetune`，在已有模型上追加训练轮数，以便快速适配新数据分布。
+"""
+
 import numpy as np
 import pandas as pd
 import lightgbm as lgb

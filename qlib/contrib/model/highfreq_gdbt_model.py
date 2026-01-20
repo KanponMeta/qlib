@@ -1,6 +1,22 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现面向高频预测的 LightGBM 变体。与常规回归不同，这里先将标签按
+“日内去均值”转换为超额收益（alpha），并进一步将 alpha 的正负转为二分类标签，
+从而以分类目标学习方向性信号。
+
+训练流程使用 `DatasetH` 读取 train/valid 段，按日期分组去均值并映射正负类别，
+再构建 LightGBM 的 `Dataset` 进行训练；支持早停与评估记录。模型还提供
+`hf_signal_test`，按日排序预测并统计顶部/底部区间的精度与平均 alpha，以评估
+高频信号的可交易性。
+
+推理阶段对测试特征预测分类概率/得分，输出与索引对齐的 `Series`。该实现强调
+“日内标准化 + 方向预测”的高频场景假设。
+"""
+
 import warnings
 import numpy as np
 import pandas as pd

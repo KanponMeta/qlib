@@ -1,6 +1,18 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块提供适配时序数据加载器的 TCN 版本。输入由 `DatasetH` 生成的三维张量提供，
+模型使用扩张因果卷积与残差结构提取时序特征，并在最后时间步进行线性映射预测。
+
+训练流程通过 `DataLoader` 按 batch 迭代，MSE 损失与早停机制用于控制过拟合；
+与非 `_ts` 版本相比，本实现避免了手工 reshape 与索引重建。
+
+推理阶段按 batch 计算并对齐索引输出 `Series`，适用于高吞吐的时序预测场景。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

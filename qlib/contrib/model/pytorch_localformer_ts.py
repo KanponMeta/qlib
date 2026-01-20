@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块是 Localformer 的时序数据加载器版本。输入为 [N, T, F]，先进行特征投影与
+位置编码，再进入带局部卷积增强的 Transformer Encoder；其输出经过 GRU 与线性层
+得到最终预测。
+
+LocalformerEncoder 在每层执行一维卷积以捕捉局部时序模式，并与自注意力输出融合，
+从而同时建模局部与全局依赖。相比纯 Transformer，该结构在金融时序中更易捕捉
+短期冲击与微观结构信号。
+
+训练/推理流程采用 DataLoader 批处理与早停策略，输出与索引对齐的预测 `Series`。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

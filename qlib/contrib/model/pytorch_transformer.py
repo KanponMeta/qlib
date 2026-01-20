@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现“朴素 Transformer”序列模型。输入特征先线性投影到 `d_model`，
+再加上位置编码后送入多层 Transformer Encoder，自注意力机制在时间维度上
+建模全局依赖关系，最后取末端时间步表示进行线性预测。
+
+训练流程使用 `DatasetH` 读取 train/valid/test 段并按 batch 训练，损失为 MSE，
+通过早停保存最佳参数。该实现不包含复杂的正则或多任务头，旨在提供
+稳定的 Transformer 基线。
+
+推理阶段对测试集按 batch 前向计算，输出与索引对齐的预测 `Series`。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

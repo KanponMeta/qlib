@@ -1,6 +1,22 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 GATs（Graph Attention with temporal signals）模型，核心是先用
+GRU/LSTM 提取每只股票的时序隐表示，再在同一天样本间计算自注意力，
+实现“同日截面内”的关系建模。注意力权重通过可学习的向量 `a` 计算，
+形成样本间的信息聚合。
+
+训练流程按“日”为批次组织数据，避免跨日混合导致的时序泄漏。每个日内 batch
+先经 RNN 得到隐藏状态，再通过注意力加权聚合，最后线性层输出预测。
+支持加载预训练 RNN 权重以提升收敛速度。
+
+推理阶段同样按日聚合计算预测并对齐索引输出。该结构适合捕捉横截面联动关系，
+同时保留序列动态特征。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

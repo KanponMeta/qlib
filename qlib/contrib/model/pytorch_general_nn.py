@@ -1,5 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+
+"""
+实现原理
+
+该模块是一个“通用 PyTorch 适配器”，把任意 PyTorch 模型接入 Qlib 的训练/推理框架。
+通过 `pt_model_uri` 与 `pt_model_kwargs` 动态实例化模型，使得同一训练逻辑可复用
+于 GRU/LSTM/Transformer 等不同结构。
+
+训练流程统一为：从 `DatasetH` 或 `TSDatasetH` 取数，按数据类型决定是时间序列
+三维张量还是二维表格特征；使用 `ConcatDataset` 配合样本权重进行 DataLoader 迭代。
+损失默认 MSE，并支持早停与学习率自适应调度，保证训练稳定性。
+
+推理阶段对 test 段按批次前向计算并返回与索引对齐的 `Series`。该设计的关键在于
+将“模型结构”与“训练流程”解耦，从而快速试验新的网络结构而不需重复编写训练代码。
+"""
 from __future__ import division
 from __future__ import print_function
 

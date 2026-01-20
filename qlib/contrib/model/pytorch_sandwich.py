@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 Sandwich 结构：在两层 CNN+KRNN 编码器之间叠加形成“夹心”式序列建模。
+第一层 CNN 提取局部时序特征并送入并行 GRU（KRNN）聚合，第二层重复该过程以获得
+更高层次的时间表示，最后通过线性层输出预测。
+
+训练流程使用 `DatasetH` 读取 train/valid 数据，按 batch 训练并使用 MSE 损失与
+早停策略选择最佳参数。该结构通过多层时序抽象提升表达能力，同时保持可并行计算。
+
+推理阶段按 batch 前向计算并对齐索引输出 `Series`，适合作为 CNN+RNN 混合结构的
+时序基线。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

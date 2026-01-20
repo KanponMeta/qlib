@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 Localformer 模型：在 Transformer Encoder 的每层中引入局部卷积，
+以增强局部时间邻域的特征建模能力。整体结构为特征投影 + 位置编码 +
+“局部卷积增强的 Transformer Encoder” + GRU 后处理 + 线性预测。
+
+LocalformerEncoder 在每一层将序列先转为 [N, F, T] 进行一维卷积，再与
+自注意力层输出相加，从而融合局部与全局信息。随后 GRU 进一步提炼序列动态，
+提升短期趋势捕捉能力。
+
+训练流程按 batch 迭代训练，MSE 损失与早停用于稳定训练。推理阶段输出对齐索引的
+预测 `Series`。该实现适合在长序列中同时建模局部与全局依赖。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

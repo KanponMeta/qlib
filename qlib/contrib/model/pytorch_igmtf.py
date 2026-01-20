@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+IGMTF 模型通过“日级相似性 + 样本级邻域聚合”强化截面关系建模。首先用 GRU/LSTM
+从每只股票的时间序列中提取隐表示；然后计算日级平均隐向量的相似度，选取相似日期
+的隐表示作为“记忆库”，并在样本层面做 K 近邻聚合。
+
+训练流程在每个 epoch 先生成训练集的隐表示与日级表示，再在日内 batch 上
+进行预测与反向传播。聚合权重通过余弦相似度得到，并用稀疏矩阵加速计算，
+使模型能够借鉴历史相似日的结构信息。
+
+推理阶段先用训练集建立“记忆库”，再对测试集样本做邻域聚合预测并输出 `Series`。
+该模型适合捕捉市场状态相似性与截面联动关系。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

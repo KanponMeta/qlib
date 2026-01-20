@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块封装 CatBoost 回归/分类模型。CatBoost 通过对称树与有序提升策略降低
+目标泄漏与过拟合，并对类别特征具备更稳健的处理机制（本实现假设输入已是数值特征）。
+损失函数由 `loss` 决定（如 RMSE 或 Logloss），其余参数透传给 CatBoost。
+
+训练流程从 `DatasetH` 提取 train/valid 段数据，标签压缩为一维数组后构建
+`Pool`。可选 `Reweighter` 提供样本权重以调整损失。模型根据可用 GPU 自动选择
+计算设备，并使用早停选择最佳迭代轮次。
+
+推理阶段直接对测试特征预测并返回对齐索引的 `Series`。同时提供特征重要性
+接口以查看各特征在模型中的贡献。
+"""
+
 import numpy as np
 import pandas as pd
 from typing import Text, Union

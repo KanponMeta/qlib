@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块是面向时序数据加载器的 GATs 版本。与标准 GATs 相同，它在同一天的样本间
+计算注意力权重以捕捉截面相关性，但输入直接来自 `DatasetH` 的序列化数据加载器，
+通过 `DailyBatchSampler` 保证按日成批训练。
+
+模型结构为 RNN（GRU/LSTM）提取时序表征 + 图注意力聚合 + 线性预测层。
+训练阶段支持预训练 RNN 权重载入，随后在日内 batch 上进行梯度更新与早停。
+
+推理阶段仍按日组织数据，逐日输出预测并对齐原始索引。该实现适用于“时序 + 截面”
+联合建模的量化场景。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 SFM（Spectral-Frequency Memory）模型，核心思想是在时序建模中显式引入
+频域状态。模型在每个时间步同时维护时域隐状态与频域复数记忆（实部/虚部），并用
+频率门控对序列的周期性模式进行建模。
+
+前向传播中，模型对输入计算多类门控（输入门、频率门、状态转移门），更新频域
+记忆后得到幅值响应，再与输出门结合生成隐表示并预测。该结构能在短期趋势之外
+捕捉周期性与频谱特征。
+
+训练流程按 batch 迭代，使用 MSE 损失与早停策略保存最佳权重；推理阶段按 batch
+输出预测并对齐索引。该模型适合具有明显周期性或频域结构的金融序列。
+"""
+
 from __future__ import division
 from __future__ import print_function
 

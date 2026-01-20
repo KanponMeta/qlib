@@ -1,6 +1,19 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块是面向时序数据加载器的 Transformer 版本。输入直接为 [N, T, F] 形态，
+经过线性投影与位置编码后送入 Transformer Encoder，利用自注意力在时间维度捕捉
+长期依赖，再用线性层对最后时间步表征进行预测。
+
+训练流程采用 DataLoader 批量训练、MSE 损失与早停机制；相较于非 `_ts` 版本，
+它省去了手动 reshape 与索引重建，更适合原生时序数据流。
+
+推理阶段按 batch 计算并输出索引对齐的 `Series`，可直接接入 Qlib 的评估管线。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

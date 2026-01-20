@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现基于 GRU 的序列预测模型。与 LSTM 相比，GRU 通过更新门与重置门
+控制历史信息流动，结构更简洁、训练更稳定。输入特征在前向中重塑为 [N, T, F]，
+经 GRU 后取最后时间步隐状态进行线性映射输出。
+
+训练流程从 `DatasetH` 提取 train/valid 数据，做缺失值处理并以 mini-batch 训练；
+损失默认 MSE，`metric` 用于早停评分。每轮评估后保存最佳权重并在性能停止提升时早停。
+
+推理阶段按批次计算，输出对齐索引的 `Series`。该实现作为时序基线模型，
+适合与更复杂结构进行性能对比。
+"""
+
 from __future__ import division
 from __future__ import print_function
 import copy

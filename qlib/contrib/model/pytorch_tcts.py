@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+TCTS（Task-Conditional Training Strategy）通过“预测模型 + 权重模型”协同训练，
+为多任务/多标签场景分配样本权重，从而强调目标标签的学习。预测模型使用 GRU
+生成对所有标签的预测，权重模型根据特征、误差与任务嵌入生成样本级权重分布。
+
+训练流程分两步交替：先固定权重模型、更新预测模型若干步；再固定预测模型，
+利用验证集误差反向优化权重模型，使权重更倾向于提升目标标签性能。
+该策略在 `mode=soft/hard` 下分别进行软权重加权或硬选择。
+
+推理阶段仅使用预测模型输出目标标签的预测结果。该实现适合在多目标标签中
+强调特定任务表现，并通过动态重加权改善目标任务泛化。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

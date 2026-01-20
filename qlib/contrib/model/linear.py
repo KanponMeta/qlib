@@ -1,6 +1,22 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现一组线性回归基线，包括普通最小二乘（OLS）、非负最小二乘（NNLS）、
+L2 正则的岭回归以及 L1 正则的 Lasso。它们的共同目标是最小化标签与线性组合
+特征之间的平方误差，并可通过约束或正则项控制系数规模与稀疏性。
+
+训练流程通过 `DatasetH`/`DataHandlerLP` 拉取特征与标签后，做缺失值剔除并
+可选地合并验证集。`Reweighter` 可提供样本权重以改变损失对样本的贡献。
+OLS/Ridge/Lasso 直接调用 sklearn 的线性模型；NNLS 使用 `scipy.optimize.nnls`
+求解，必要时显式拼接常数项以拟合截距。
+
+推理阶段对测试段特征做线性组合并加上截距，输出与原始索引对齐的预测序列。
+该实现强调可解释性与稳定性，便于与其它模型作基准对比。
+"""
+
 import numpy as np
 import pandas as pd
 from typing import Text, Union

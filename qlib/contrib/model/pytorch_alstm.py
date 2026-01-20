@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现注意力增强的序列模型（ALSTM）。核心结构为：先用线性层与 Tanh
+将输入特征投影到隐藏维度，再用 GRU/LSTM 产生时间序列隐状态；随后通过注意力
+网络对各时间步赋权，聚合得到加权表示，并与最后时间步隐状态拼接后输出预测。
+
+训练流程与基础 RNN 类似：从 `DatasetH` 取 train/valid，按 batch 训练，MSE
+损失与早停用于控制泛化。注意力机制使模型能够自适应关注对当前预测最关键的
+时间片段，从而提升时序信号的有效性。
+
+推理阶段对测试段批量预测并对齐索引。该实现兼顾可解释性与性能，是
+基于 RNN 的序列模型升级版。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现基于 LSTM 的序列预测模型。输入样本为按时间展开后的特征向量，
+在前向时重塑为 [N, T, F] 并喂入 LSTM，取最后一个时间步的隐状态经线性层输出预测。
+这种结构能够捕捉时间序列的短期与长期依赖。
+
+训练流程在 `fit` 中从 `DatasetH` 取 train/valid/test，按 batch 随机采样训练；
+损失默认 MSE，通过 `metric` 选择早停指标。每轮评估后保留最佳权重并早停，
+以控制过拟合。
+
+推理阶段按批次前向计算，返回与原始索引对齐的预测 `Series`。
+该实现强调最小依赖与可复用性，适合作为时序基线模型。
+"""
 
 from __future__ import division
 from __future__ import print_function

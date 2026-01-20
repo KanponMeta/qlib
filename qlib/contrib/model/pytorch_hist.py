@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+HIST 模型引入“概念/行业”关系以增强截面建模。模型先用 GRU/LSTM 对每只股票的
+时间序列特征编码得到隐表示，再基于预定义的 stock-to-concept 关系矩阵进行
+概念级聚合，形成共享信息与个体信息的分解。
+
+具体流程为：利用概念矩阵汇聚共享表征，并基于余弦相似度构建“隐概念模块”，
+在同一日内对股票间隐藏关系进行再聚合。最终将共享信息、隐共享信息与个体信息
+融合后输出预测。
+
+训练按日组织 batch，支持加载预训练 RNN 权重以增强初始化。推理阶段同样按日处理，
+输出与索引对齐的预测 `Series`。该实现适合利用行业/主题先验进行跨股票信息共享。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

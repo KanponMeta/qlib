@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块封装 XGBoost 的梯度提升树模型。XGBoost 通过二阶梯度优化构建加法树模型，
+在每轮迭代中拟合上一轮残差，从而提升预测精度。参数通过 `_params` 传入，以控制
+目标函数、树深、学习率等超参数。
+
+训练阶段使用 `DatasetH` 读取 train/valid 段的特征与标签，标签需为一维向量。
+可选 `Reweighter` 为训练与验证样本提供权重。随后将数据封装为 `DMatrix`，
+调用 `xgb.train` 进行迭代，并支持早停与评估结果记录。
+
+推理阶段将测试特征打包为 `DMatrix` 并执行预测，输出与索引对齐的 `Series`。
+此外提供特征重要性接口，便于解释模型在树分裂中的特征贡献。
+"""
+
 import numpy as np
 import pandas as pd
 import xgboost as xgb

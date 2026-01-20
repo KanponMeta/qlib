@@ -1,6 +1,23 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 TRA（Temporal Routing Adaptor），核心思想是为同一时间序列输入提供
+多个预测器，并通过“路由器”按样本或按日分配预测权重。路由器基于历史预测误差
+与当前隐表征，使用 Gumbel-Softmax 进行离散化选择或软概率分配，从而学习不同
+市场状态下的最优预测器。
+
+模型由两部分组成：主干模型（RNN/Transformer）输出隐表示；TRA 模块包含多个
+线性预测器与路由器网络。训练时可选“最优传输”策略（sample/daily），将当前误差
+与历史误差融合为代价矩阵，通过 Sinkhorn 得到分配矩阵 P，引导预测器学习分工。
+
+训练流程支持预训练主干模型、冻结参数、路由器重置等策略；并可记录路由概率与
+分配矩阵以便分析。推理阶段根据路由策略（router/oracle/none）选择或加权预测。
+该实现面向多状态市场，提升模型对 regime 切换的适应性。
+"""
+
 import io
 import os
 import copy

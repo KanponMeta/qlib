@@ -1,6 +1,21 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块实现 Temporal Convolutional Network (TCN) 序列模型。TCN 通过
+扩张因果卷积构建大感受野，并使用残差结构稳定训练，从而在序列预测任务中
+获得类似 RNN 的时序建模能力但更易并行。
+
+训练流程使用 `DatasetH` 的 train/valid 数据，输入按 [N, F*T] 形式进入模型，
+内部重塑为 [N, F, T] 并经过多层扩张卷积模块，最终取最后时间步输出预测。
+损失为 MSE，早停策略保存最佳权重。
+
+推理阶段按 batch 前向计算并返回对齐索引的预测结果。该实现适合中长序列建模，
+并在高并行需求的场景中表现稳定。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

@@ -1,6 +1,18 @@
-# Copyright (c) Microsoft Corporation.
-# Licensed under the MIT License.
+"""
+实现原理
 
+该模块提供通用的全连接 DNN 训练封装，并兼容 Qlib 的 `DatasetH` 与重加权机制。
+模型主体由 `pt_model_uri` 指定（默认 `Net`），其结构为多层线性+归一化+激活，
+前后附带 Dropout，用于从表格特征中学习非线性映射。
+
+训练流程在 `fit` 中一次性将 train/valid 转为张量并放入 GPU/CPU，采用
+mini-batch 随机抽样迭代。损失支持 MSE 或二分类 BCE，并可用 `Reweighter`
+生成样本权重。每 `eval_steps` 步对验证集评估并早停，保存最佳参数；可选
+学习率调度器在损失停滞时降学习率。
+
+推理阶段复用 `_nn_predict` 做分批前向推理，确保内存可控。该实现还支持保存/加载
+权重，以便与 Qlib 的模型管理流程对接。
+"""
 
 from __future__ import division
 from __future__ import print_function

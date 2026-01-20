@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+KRNN（K Parallel RNN）模型通过并行 GRU 分支增强表示能力。先用一维 CNN
+提取局部时序特征，再将特征序列送入 K 个并行 GRU，最后对各分支输出取均值，
+形成稳定的序列表征并进行线性预测。
+
+这种“CNN + 并行 GRU”结构兼顾局部模式捕捉与多视角序列建模，避免单一 RNN
+过拟合某一尺度的动态。训练流程使用 MSE 损失与早停策略保存最佳参数。
+
+推理阶段按 batch 前向计算并对齐索引输出 `Series`，适合在复杂时序中提高
+模型表达与鲁棒性。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

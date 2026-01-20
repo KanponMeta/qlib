@@ -1,6 +1,19 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块是针对时间序列加载器的 LSTM 实现。输入数据由 `DatasetH` 的
+时序接口提供，样本张量已包含时间维度，模型直接在时间维度上提取动态特征。
+
+训练流程与 GRU 时序版本类似：使用 `ConcatDataset` 绑定样本权重、按 batch
+迭代训练，采用加权 MSE 作为损失并早停保存最佳参数。该设计适用于长序列特征，
+并通过 LSTM 的门控机制捕捉较长依赖。
+
+推理阶段按 batch 输出预测并对齐原始索引，保持与 Qlib 评估流程一致。
+"""
+
 
 from __future__ import division
 from __future__ import print_function

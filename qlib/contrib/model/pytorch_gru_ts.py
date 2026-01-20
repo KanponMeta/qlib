@@ -1,6 +1,20 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
+"""
+实现原理
+
+该模块提供面向时间序列数据加载器的 GRU 版本。输入由 `TSDatasetH` 风格
+的数据加载器提供，数据已按时间步组织为三维张量，模型直接在时间维度上建模。
+
+训练流程通过 `ConcatDataset` 将样本与权重绑定，`DataLoader` 按 batch
+迭代。对特征做前向传播，使用加权 MSE 作为损失，并结合早停策略保存最佳权重。
+该实现显式支持 `Reweighter`，以便在时序样本中强调关键日期或样本。
+
+推理阶段按 batch 推理并还原为索引对齐的 `Series`。与非 `*_ts` 版本相比，
+它更贴近时序数据的原生组织形式，减少了显式 reshape 的负担。
+"""
+
 
 from __future__ import division
 from __future__ import print_function
