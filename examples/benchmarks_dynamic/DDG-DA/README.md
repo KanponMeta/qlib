@@ -33,3 +33,15 @@ Here are the minimal hardware requirements to run the ``workflow.py`` of DDG-DA.
 * Disk: 4G
 
 Pytorch with CPU & RAM will be enough for this example.
+
+## 测试功能
+演示 DDG-DA 在概念漂移场景下的分布预测与样本生成能力，并在滚动评测中验证改进效果。
+
+## 目标/达成能力
+- 通过预测未来分布生成训练样本，提高模型在未来测试期的稳健性
+- 对比 RR 基线，验证分布适应带来的指标提升
+
+## 主要流程与输入输出
+1. 准备 Alpha158 数据与配置（可切换 `Linear`/`LightGBM`）
+2. 运行 `workflow.py run`
+3. 输出：代理模型 IC 与目标模型回测指标的滚动结果

@@ -36,3 +36,15 @@ Due to different data versions and different Qlib versions, the original data an
 
 ### Experimental Result
 You can find the experimental result of setting1 in the [paper](http://proceedings.mlr.press/v139/wu21e/wu21e.pdf) and the experimental result of setting2 in this [page](https://github.com/microsoft/qlib/tree/main/examples/benchmarks).
+
+## 测试功能
+基于 Qlib 基准配置训练/评估 TCTS，在 Alpha360 上生成信号并回测。
+
+## 目标/达成能力
+- 复现时序相关任务调度方法在 Qlib 数据集上的效果
+- 提供可复用配置用于基准对比
+
+## 主要流程与输入输出
+1. 安装 `requirements.txt`
+2. 运行 `workflow_config_tcts_Alpha360.yaml`
+3. 输出：训练结果、预测信号与 IC/ICIR、收益、回撤等指标

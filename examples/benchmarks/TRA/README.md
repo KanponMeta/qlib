@@ -91,3 +91,15 @@ A more detailed demo for our experiment results in the paper can be found in `Re
 For help or issues using TRA, please submit a GitHub issue.
 
 Sometimes we might encounter situation where the loss is `NaN`, please check the `epsilon` parameter in the sinkhorn algorithm, adjusting the `epsilon` according to input's scale is important.
+
+## 测试功能
+基于 Qlib 基准配置与论文脚本训练/评估 TRA，验证多交易模式建模的效果。
+
+## 目标/达成能力
+- 复现 TRA 在 Qlib 数据集上的指标
+- 同时支持新工作流与论文复现脚本的对照测试
+
+## 主要流程与输入输出
+1. 选择官方工作流配置（`workflow_config_tra_*.yaml`）或论文脚本
+2. 运行 `qrun` 或 `example.py`
+3. 输出：训练日志、预测结果与回测指标（含 `output/` 下产物）

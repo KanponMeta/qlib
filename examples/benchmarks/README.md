@@ -147,3 +147,15 @@ Finally, you can send PR for review. ([here is an example](https://github.com/mi
 Q: What's the difference between models with name `*.py` and `*_ts.py`?
 
 A: Models with name `*_ts.py` are designed for `TSDatasetH` (`TSDatasetH` will create time-series automatically from tabular data).  Models with name `*.py` are designed for `DatasetH` (`DatasetH` is usually used in tabular data.  But users still can apply time-series models on tabular datasets if the columns has time-series relationships). 
+
+## 测试功能
+汇总并对比各基准模型在 Qlib 数据集上的完整工作流表现（信号评价与回测）。
+
+## 目标/达成能力
+- 提供统一的评测口径，便于横向比较模型效果
+- 给出多次运行的均值与方差，验证稳定性与可复现性
+
+## 主要流程与输入输出
+1. 选择模型目录与对应 `workflow_config_*.yaml`
+2. 运行 `qrun` 或批量脚本 `run_all_model.py`
+3. 输出：IC/ICIR/RankIC、年化收益、最大回撤等指标表与实验记录

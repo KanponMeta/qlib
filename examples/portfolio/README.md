@@ -45,3 +45,15 @@ You can finish workflow with `EnhancedIndexingStrategy` by running
 
 In this config, we mainly changed the strategy section compared to
 `qlib/examples/benchmarks/workflow_config_lightgbm_Alpha158.yaml`.
+
+## 测试功能
+展示组合优化策略 `EnhancedIndexingStrategy` 的端到端流程与效果评估。
+
+## 目标/达成能力
+- 在收益与风险之间做权衡，降低跟踪误差
+- 演示风险模型数据准备与组合优化配置方法
+
+## 主要流程与输入输出
+1. 准备 CSI300 权重与风险模型数据
+2. 运行 `qrun config_enhanced_indexing.yaml`
+3. 输出：优化后的组合权重、回测表现与风险分析指标

@@ -48,3 +48,16 @@ pytest -s --disable-warnings example.py::TestClass::test_exp_10  # If you want t
 
 # Known limitations
 Expression computing between different frequencies are not supported yet
+
+## 测试功能
+演示非固定频率（订单簿）数据的导入与查询，并生成高频特征。
+
+## 目标/达成能力
+- 验证 Arctic 后端对非固定频率数据的支持能力
+- 展示订单簿数据的导入与查询用法
+
+## 主要流程与输入输出
+1. 安装 MongoDB 与 `arctic` 依赖
+2. 下载示例订单簿数据并导入 MongoDB
+3. 运行 `example.py` 的测试用例生成高频特征
+4. 输出：MongoDB 数据库、特征计算结果与示例测试输出

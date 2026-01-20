@@ -24,3 +24,15 @@ rm -f qlib_bin.tar.gz
 - The rolling time intervals are set to 20 trading days.
 - The test rolling periods are from January 2017 to August 2020.
 - The results are based on the crowd-sourced version. The Yahoo version of qlib data does not contain `VWAP`, so all related factors are missing and filled with 0, which leads to a rank-deficient matrix (a matrix does not have full rank) and makes lower-level optimization of DDG-DA can not be solved.
+
+## 测试功能
+展示在非平稳市场环境下的动态基准评测，比较周期性滚动重训（RR）与 DDG-DA 的表现。
+
+## 目标/达成能力
+- 验证模型在概念漂移场景中的适应能力
+- 为不同预测模型提供统一的动态评测结果
+
+## 主要流程与输入输出
+1. 准备 Alpha158 数据与滚动评测配置
+2. 运行 RR 或 DDG-DA 示例脚本
+3. 输出：滚动测试期 IC/ICIR 与回测指标对比表

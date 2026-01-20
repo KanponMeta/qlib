@@ -98,3 +98,16 @@ To accurately evaluate the performance of models using Reinforcement Learning al
 | TWAP                        |   ≈ 0.0 ± 0.0         |
 
 The table above also includes TWAP as a rule-based baseline. The ideal PA of TWAP should be 0.0, however, in this example, the order execution is divided into two steps: first, the order is split equally among each half hour, and then each five minutes within each half hour. Since trading is forbidden during the last five minutes of the day, this approach may slightly differ from traditional TWAP over the course of a full day (as there are 5 minutes missing in the last "half hour"). Therefore, the PA of TWAP can be considered as a number that is close to 0.0. To verify this, you may run a TWAP backtest and check the results.
+
+## 测试功能
+提供订单执行场景下的强化学习训练与回测完整流程示例。
+
+## 目标/达成能力
+- 验证 RL 策略（PPO/OPDS）在高频订单执行中的性能
+- 对比规则基线（TWAP），评估策略优势
+
+## 主要流程与输入输出
+1. 生成 5min 级别行情与订单数据，并转换为 pickle 格式
+2. 运行训练脚本（`train_*.yml`），产出模型与日志
+3. 运行回测脚本（`backtest_*.yml`），对比 PA 等指标
+4. 输出：模型 checkpoint、回测结果 CSV 与训练/评估日志
