@@ -1,5 +1,15 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 以 pred_label(多级索引: instrument, datetime; 列含 score/label)为输入，
+  计算分组收益、IC/RankIC、预测自相关、换手率等指标并生成 plotly 图表。
+- 关键步骤：
+  1) 按 score 排序并分组求组内平均收益，形成分组累计收益曲线与分布图。
+  2) 按日期计算 score 与 label 的相关性(IC/RankIC)，输出条形图、月度热力图与QQ图。
+  3) 以跨期 score 相关衡量自相关与Top/Bottom换手率，形成时序曲线。
+- model_performance_graph 按 graph_names 调度各子图函数，支持 notebook 直接展示。
+"""
 from functools import partial
 
 import pandas as pd

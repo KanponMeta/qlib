@@ -1,5 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 以回测报表(df含 return/cost/bench/turnover)为输入，构建累计收益、超额收益、
+  回撤序列以及换手率等衍生字段。
+- 通过累积和与累计最大值计算回撤，并定位最大回撤区间用于图形阴影标注。
+- 采用 SubplotsGraph 拼装多行子图，输出包含基准、收益、回撤、超额收益与换手率的组合图。
+"""
 
 import pandas as pd
 

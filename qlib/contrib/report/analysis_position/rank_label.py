@@ -1,5 +1,11 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 对持仓在每个交易日的标签值进行分位排名，计算买/卖/持有的平均排名比例。
+- 通过 get_position_data 生成包含 rank_ratio 与 rank_label_mean 的明细，
+  再按日期聚合绘制买/卖/持有的排名曲线。
+"""
 
 import copy
 from typing import Iterable

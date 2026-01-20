@@ -1,5 +1,14 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 将持仓(position)、回测报表(report_normal)与标签(label_data)对齐，计算买/卖/持有
+  在各交易日的加权收益与权重，并形成累计收益曲线。
+- 通过 get_position_data 生成含持仓状态、权重、标签、基准等字段的明细，
+  再按日期聚合得到 buy/sell/hold/buy_minus_sell 的均值与累计值。
+- 采用 SubplotsGraph 组合“累计收益曲线 + 权重曲线 + 分布直方图”，
+  并以红线标示平均收益。
+"""
 
 import copy
 from typing import Iterable

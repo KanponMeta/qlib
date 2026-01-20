@@ -1,16 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 """
-Here we have a comprehensive set of analysis classes.
-
-Here is an example.
-
-.. code-block:: python
-
-    from qlib.contrib.report.data.ana import FeaMeanStd
-    fa = FeaMeanStd(ret_df)
-    fa.plot_all(wspace=0.3, sub_figsize=(12, 3), col_n=5)
-
+实现原理概述：
+- 提供一组针对特征序列的统计分析器(分布、缺失、极值、自相关、偏度/峰度等)。
+- 每个分析器在 calc_stat_values 中先按 datetime 聚合计算统计量，
+  plot_single 则将统计结果绘制为时间序列或分布图。
+- CombFeaAna 支持组合多个分析器，在同一列上按行展示多种统计视角。
+- 使用 sub_fig_generator 生成多子图，并依赖 seaborn/matplotlib 完成绘图。
 """
 import pandas as pd
 import numpy as np

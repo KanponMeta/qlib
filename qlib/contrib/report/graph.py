@@ -1,5 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 对 plotly 的常用图形做轻量封装（散点、柱状、直方、热力、分布图、子图布局）。
+- BaseGraph 负责把 DataFrame 的列映射为图元数据，并统一 layout/模板设置。
+- SubplotsGraph 提供“按列生成子图/按配置拼装图”的能力，支持自定义行列、轴样式与图元类型。
+- show_graph_in_notebook 处理 notebook 渲染器选择，统一展示逻辑。
+"""
 
 import math
 import importlib

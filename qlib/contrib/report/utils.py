@@ -1,5 +1,11 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- sub_fig_generator 基于 matplotlib 生成固定网格子图的迭代器，按列逐个返回轴对象。
+- guess_plotly_rangebreaks 通过检测时间索引中的间隔差异，推断 plotly 时间轴的断点配置，
+  用于隐藏非交易日等时间空洞。
+"""
 import matplotlib.pyplot as plt
 import pandas as pd
 

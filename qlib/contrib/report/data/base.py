@@ -1,11 +1,11 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 """
-This module is responsible for analysing data
-
-Assumptions
-- The analyse each feature individually
-
+实现原理概述：
+- 提供特征分析的基类 FeaAnalyser，按列(特征)进行统计与绘图。
+- 约定数据索引包含 datetime 维度，聚合与可视化以时间为主轴。
+- 子类通过覆写 calc_stat_values 与 plot_single 实现具体统计与绘图逻辑，
+  plot_all 利用 sub_fig_generator 批量生成子图并逐列绘制。
 """
 import pandas as pd
 from qlib.log import TimeInspector

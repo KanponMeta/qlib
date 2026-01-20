@@ -1,5 +1,13 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 对回测报表(report_normal)按日或按月计算超额收益的风险指标，
+  指标来自 qlib.contrib.evaluate.risk_analysis。
+- 先生成“含成本/不含成本”的风险统计，再按月聚合并抽取关键特征
+  (年化收益、最大回撤、信息比率、波动率)绘制时序图。
+- 输出为 plotly 子图或多图集合，支持 notebook 展示。
+"""
 
 from typing import Iterable
 

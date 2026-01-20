@@ -1,5 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 将回测的 position 字典解析为持仓明细表，补齐权重并标注买/卖/持有状态。
+- 通过前一交易日持仓与当日持仓集合差异判断买入/卖出，并将卖出记录回写到当日。
+- 支持将外部 label 与基准数据拼接到持仓明细，并可计算标签排名、超额收益。
+- get_position_data 负责统一对齐时间区间并输出用于后续图表分析的标准字段。
+"""
 
 import pandas as pd
 

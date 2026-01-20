@@ -1,5 +1,11 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
+"""
+实现原理概述：
+- 输入 pred_label(多级索引: instrument, datetime; 列含 score/label)，
+  按日期计算 score 与 label 的相关性(IC 与 Rank IC)。
+- 使用 ScatterGraph 将 IC 序列绘制为时间序列图，支持按交易日断点隐藏非交易日。
+"""
 
 import pandas as pd
 
