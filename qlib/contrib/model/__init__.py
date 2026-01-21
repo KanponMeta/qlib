@@ -23,6 +23,11 @@ try:
 except ModuleNotFoundError:
     LinearModel = None
     print("ModuleNotFoundError. LinearModel is skipped(optional: maybe installing scipy and sklearn can fix it).")
+try:
+    from .feature_signal import FeatureSignalModel
+except ModuleNotFoundError:
+    FeatureSignalModel = None
+    print("ModuleNotFoundError. FeatureSignalModel is skipped(optional: check qlib installation).")
 # import pytorch models
 try:
     from .pytorch_alstm import ALSTM
@@ -40,4 +45,4 @@ except ModuleNotFoundError:
     pytorch_classes = ()
     print("ModuleNotFoundError.  PyTorch models are skipped (optional: maybe installing pytorch can fix it).")
 
-all_model_classes = (CatBoostModel, DEnsembleModel, LGBModel, XGBModel, LinearModel) + pytorch_classes
+all_model_classes = (CatBoostModel, DEnsembleModel, LGBModel, XGBModel, LinearModel, FeatureSignalModel) + pytorch_classes
