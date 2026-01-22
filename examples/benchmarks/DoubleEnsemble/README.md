@@ -3,6 +3,14 @@
 * This code used in Qlib is implemented by ourselves.
 * Paper: DoubleEnsemble: A New Ensemble Method Based on Sample Reweighting and Feature Selection for Financial Data Analysis [https://arxiv.org/pdf/2010.01265.pdf](https://arxiv.org/pdf/2010.01265.pdf).
 
+
+---
+* DoubleEnsemble是一种集成学习框架，它利用基于学习轨迹的样本重加权和基于特征置换的特征选择方法，以解决低信噪比和特征数量不断增加的问题。该方法根据每个样本的训练动态识别关键样本，并通过特征置换对每个特征的影响来提取关键特征。该模型适用于多种基础模型，能够提取复杂的模式，同时缓解金融市场预测中的过拟合和不稳定性问题。
+* Qlib 中使用的这段代码由我们自行实现。
+* 论文：DoubleEnsemble：一种基于样本重加权和特征选择的新型集成方法，用于金融数据分析[https://arxiv.org/pdf/2010.01265.pdf](https://arxiv.org/pdf/2010.01265.pdf).
+
+---
+
 ## 测试功能
 基于 Qlib 基准配置训练/评估 DoubleEnsemble，在 Alpha158/Alpha360 与 CSI300/CSI500 上生成信号并回测。
 
