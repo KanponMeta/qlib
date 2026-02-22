@@ -1,0 +1,64 @@
+{
+  "dataset": "Alpha158",
+  "instruments": "csi300",
+  "start_time": "2018-01-01",
+  "train_end": "2023-12-31",
+  "valid_start": "2024-01-01",
+  "valid_end": "2024-06-30",
+  "test_start": "2024-07-01",
+  "benchmark": "SH000300",
+  "trained_at": "2026-02-22 18:56:38",
+  "models": {
+    "LightGBM_Alpha158": {
+      "ic": 0.013356937594919764,
+      "icir": 0.09988213242290186,
+      "rank_ic": 0.01887227057988393,
+      "rank_icir": 0.13652731275337282,
+      "elapsed": 20.267319917678833,
+      "experiment": "benchmark_LightGBM_Alpha158",
+      "recorder_id": "8e7a4886b17b48ea8ac34d48aecb81c0",
+      "yaml_path": "/home/capsioadmin/.kanpon/trade/qlib/examples/benchmarks/LightGBM/workflow_config_lightgbm_Alpha158.yaml",
+      "dataset_class": "DatasetH",
+      "handler_class": "Alpha158"
+    },
+    "Linear_Alpha158": {
+      "ic": 0.006096347578078208,
+      "icir": 0.026641134495591245,
+      "rank_ic": 0.031123634396361573,
+      "rank_icir": 0.13495660812006677,
+      "elapsed": 20.546344995498657,
+      "experiment": "benchmark_Linear_Alpha158",
+      "recorder_id": "5b75d9fd6f55484f9bb9786a69b41b63",
+      "yaml_path": "/home/capsioadmin/.kanpon/trade/qlib/examples/benchmarks/Linear/workflow_config_linear_Alpha158.yaml",
+      "dataset_class": "DatasetH",
+      "handler_class": "Alpha158"
+    }
+  },
+  "top_models": {
+    "LightGBM_Alpha158": {
+      "ic": 0.013356937594919764,
+      "icir": 0.09988213242290186,
+      "rank_ic": 0.01887227057988393,
+      "rank_icir": 0.13652731275337282,
+      "elapsed": 20.267319917678833,
+      "experiment": "benchmark_LightGBM_Alpha158",
+      "recorder_id": "8e7a4886b17b48ea8ac34d48aecb81c0",
+      "yaml_path": "/home/capsioadmin/.kanpon/trade/qlib/examples/benchmarks/LightGBM/workflow_config_lightgbm_Alpha158.yaml",
+      "dataset_class": "DatasetH",
+      "handler_class": "Alpha158"
+    },
+    "Linear_Alpha158": {
+      "ic": 0.006096347578078208,
+      "icir": 0.026641134495591245,
+      "rank_ic": 0.031123634396361573,
+      "rank_icir": 0.13495660812006677,
+      "elapsed": 20.546344995498657,
+      "experiment": "benchmark_Linear_Alpha158",
+      "recorder_id": "5b75d9fd6f55484f9bb9786a69b41b63",
+      "yaml_path": "/home/capsioadmin/.kanpon/trade/qlib/examples/benchmarks/Linear/workflow_config_linear_Alpha158.yaml",
+      "dataset_class": "DatasetH",
+      "handler_class": "Alpha158"
+    }
+  },
+  "top_n": 2
+}

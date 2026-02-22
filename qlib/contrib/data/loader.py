@@ -1,6 +1,272 @@
 from qlib.data.dataset.loader import QlibDataLoader
 
 
+class Alpha101DL(QlibDataLoader):
+    """WorldQuant Alpha101 factors adapted for qlib.
+
+    Reference: Kakushadze, Z. (2016). "101 Formulaic Alphas"
+    Implements ~30 factors computable from daily OHLCV data.
+    Cross-sectional rank is approximated by time-series rank.
+    """
+
+    def __init__(self, config=None, **kwargs):
+        _config = {
+            "feature": self.get_feature_config(),
+        }
+        if config is not None:
+            _config.update(config)
+        super().__init__(config=_config, **kwargs)
+
+    @staticmethod
+    def get_feature_config():
+        fields = []
+        names = []
+
+        # ── Volume-Price Correlation (ranked & raw) ──
+
+        # WQ003: -corr(rank(open), rank(volume), 10)
+        fields.append("-1*Corr(Rank($open, 20), Rank($volume, 20), 10)")
+        names.append("WQ003")
+
+        # WQ006: -corr(open, volume, 10)
+        fields.append("-1*Corr($open, $volume, 10)")
+        names.append("WQ006")
+
+        # WQ044: -corr(high, rank(volume), 5)
+        fields.append("-1*Corr($high, Rank($volume, 20), 5)")
+        names.append("WQ044")
+
+        # WQ_CORRCV: -corr(close, volume, 20)
+        fields.append("-1*Corr($close, $volume, 20)")
+        names.append("WQ_CORRCV")
+
+        # WQ_CORDELTA: -corr(delta(close,1), delta(volume,1), 10)
+        fields.append("-1*Corr($close-Ref($close,1), $volume-Ref($volume,1), 10)")
+        names.append("WQ_CORDELTA")
+
+        # ── Volume-Price Divergence ──
+
+        # WQ012: sign(delta(volume)) * (-delta(close))
+        fields.append("Sign($volume-Ref($volume,1))*(-1*($close-Ref($close,1))/$close)")
+        names.append("WQ012")
+
+        # WQ043: volume_surprise * negative_return
+        fields.append("($volume/(Mean($volume,20)+1e-12)-1)*(-1*($close/Ref($close,1)-1))")
+        names.append("WQ043")
+
+        # WQ060: accumulation/distribution * volume_ratio
+        fields.append("-(2*$close-$low-$high)/($high-$low+1e-12)*$volume/(Mean($volume,20)+1e-12)")
+        names.append("WQ060")
+
+        # WQ_SIGNVOL: signed volume flow (price direction * volume ratio)
+        fields.append("Sign($close-Ref($close,1))*$volume/(Mean($volume,20)+1e-12)")
+        names.append("WQ_SIGNVOL")
+
+        # ── Gap Signals ──
+
+        # WQ020: gap composite
+        fields.append("-1*($open-Ref($high,1))/$close*($open-Ref($close,1))/$close*($open-Ref($low,1))/$close")
+        names.append("WQ020")
+
+        # WQ_GAP: overnight return
+        fields.append("($open-Ref($close,1))/(Ref($close,1)+1e-12)")
+        names.append("WQ_GAP")
+
+        # WQ_GAPREV: gap * intraday return interaction
+        fields.append("($open-Ref($close,1))/(Ref($close,1)+1e-12)*($close-$open)/($open+1e-12)")
+        names.append("WQ_GAPREV")
+
+        # ── Correlation Dynamics ──
+
+        # WQ022: -delta(corr(high, volume, 5), 5) * std(close, 20)
+        fields.append("-1*(Corr($high,$volume,5)-Ref(Corr($high,$volume,5),5))*Std($close,20)/$close")
+        names.append("WQ022")
+
+        # WQ_CORRHV10: corr(high, volume, 10)
+        fields.append("Corr($high, $volume, 10)")
+        names.append("WQ_CORRHV10")
+
+        # ── Momentum Variations ──
+
+        # WQ_MOM5V: volatility-adjusted 5d momentum
+        fields.append("(Ref($close,5)/$close-1)/(Std($close/Ref($close,1)-1,20)+1e-12)")
+        names.append("WQ_MOM5V")
+
+        # WQ_MOM10V: volatility-adjusted 10d momentum
+        fields.append("(Ref($close,10)/$close-1)/(Std($close/Ref($close,1)-1,20)+1e-12)")
+        names.append("WQ_MOM10V")
+
+        # WQ_MOM20V: volatility-adjusted 20d momentum
+        fields.append("(Ref($close,20)/$close-1)/(Std($close/Ref($close,1)-1,20)+1e-12)")
+        names.append("WQ_MOM20V")
+
+        # WQ_MOMACCEL: momentum acceleration (5d mom - 20d mom)
+        fields.append("(Ref($close,5)/$close-1)-(Ref($close,20)/$close-1)")
+        names.append("WQ_MOMACCEL")
+
+        # ── Liquidity / Illiquidity ──
+
+        # WQ_AMIHUD5: Amihud illiquidity (5d)
+        fields.append("Mean(Abs($close/Ref($close,1)-1)*1e8/($volume+1e-12),5)")
+        names.append("WQ_AMIHUD5")
+
+        # WQ_AMIHUD20: Amihud illiquidity (20d)
+        fields.append("Mean(Abs($close/Ref($close,1)-1)*1e8/($volume+1e-12),20)")
+        names.append("WQ_AMIHUD20")
+
+        # WQ_TURNACCEL: turnover acceleration
+        fields.append("Mean($volume,5)/(Mean($volume,20)+1e-12)-1")
+        names.append("WQ_TURNACCEL")
+
+        # ── Volatility Signals ──
+
+        # WQ_VOLRAT: short/long volatility ratio
+        fields.append("Std($close/Ref($close,1)-1,5)/(Std($close/Ref($close,1)-1,20)+1e-12)")
+        names.append("WQ_VOLRAT")
+
+        # WQ018: -(std(abs(close-open),5) + (close-open) + corr(close,open,10)) / close
+        fields.append(
+            "-(Std(Abs($close-$open),5)+($close-$open)+Corr($close,$open,10)*Std($close,5))/$close"
+        )
+        names.append("WQ018")
+
+        # WQ_RANGEVOL: high-low range vs average
+        fields.append("($high-$low)/(Mean($high-$low,20)+1e-12)-1")
+        names.append("WQ_RANGEVOL")
+
+        # ── Position / Range Indicators ──
+
+        # WQ053: Williams %R style (12d)
+        fields.append("($close-Min($low,12))/(Max($high,12)-Min($low,12)+1e-12)")
+        names.append("WQ053")
+
+        # WQ_CLOSEPOS5: close position in 5d range
+        fields.append("($close-Min($low,5))/(Max($high,5)-Min($low,5)+1e-12)")
+        names.append("WQ_CLOSEPOS5")
+
+        # WQ_CLOSEPOS20: close position in 20d range
+        fields.append("($close-Min($low,20))/(Max($high,20)-Min($low,20)+1e-12)")
+        names.append("WQ_CLOSEPOS20")
+
+        # ── Intraday Pattern ──
+
+        # WQ_SHADOWUP: upper shadow ratio (relative to range)
+        fields.append("($high-Greater($open,$close))/($high-$low+1e-12)")
+        names.append("WQ_SHADOWUP")
+
+        # WQ_SHADOWDN: lower shadow ratio
+        fields.append("(Less($open,$close)-$low)/($high-$low+1e-12)")
+        names.append("WQ_SHADOWDN")
+
+        # WQ_BODYPOS: body center position in range
+        fields.append("(($open+$close)/2-$low)/($high-$low+1e-12)")
+        names.append("WQ_BODYPOS")
+
+        return fields, names
+
+
+class TSMomentumDL(QlibDataLoader):
+    """Time-Series Momentum factors for cross-sectional stock selection.
+
+    Based on Moskowitz et al. (2012) "Time Series Momentum", adapted for
+    A-share cross-sectional prediction with multi-timeframe signals,
+    volatility adjustment, and regime detection features.
+    """
+
+    def __init__(self, config=None, **kwargs):
+        _config = {
+            "feature": self.get_feature_config(),
+        }
+        if config is not None:
+            _config.update(config)
+        super().__init__(config=_config, **kwargs)
+
+    @staticmethod
+    def get_feature_config():
+        fields = []
+        names = []
+
+        windows = [5, 10, 20, 60, 120]
+
+        # ── Raw Momentum (multi-period returns) ──
+        for d in windows:
+            fields.append("Ref($close,%d)/$close-1" % d)
+            names.append("MOM%d" % d)
+
+        # ── Volatility-Adjusted Momentum (Sharpe-like) ──
+        for d in windows:
+            fields.append(
+                "(Ref($close,%d)/$close-1)/(Std($close/Ref($close,1)-1,%d)+1e-12)" % (d, max(d, 10))
+            )
+            names.append("MOMADJ%d" % d)
+
+        # ── Momentum Acceleration (short - long) ──
+        pairs = [(5, 20), (5, 60), (10, 60), (20, 120)]
+        for s, l in pairs:
+            fields.append("(Ref($close,%d)/$close-1)-(Ref($close,%d)/$close-1)" % (s, l))
+            names.append("MOMACCEL%d_%d" % (s, l))
+
+        # ── Volume-Weighted Momentum ──
+        for d in [5, 10, 20]:
+            fields.append(
+                "(Ref($close,%d)/$close-1)*Mean($volume,%d)/(Mean($volume,60)+1e-12)" % (d, d)
+            )
+            names.append("VWMOM%d" % d)
+
+        # ── Trend Strength (R-squared of price) ──
+        for d in [10, 20, 60]:
+            fields.append("Rsquare($close,%d)" % d)
+            names.append("TRENDR2_%d" % d)
+
+        # ── Trend Direction (Slope of price) ──
+        for d in [10, 20, 60]:
+            fields.append("Slope($close,%d)/$close" % d)
+            names.append("TRENDSLOPE_%d" % d)
+
+        # ── Moving Average Alignment ──
+        # MA ratio: short vs long (MA crossover signal)
+        for s, l in [(5, 20), (5, 60), (10, 60), (20, 120)]:
+            fields.append("Mean($close,%d)/Mean($close,%d)-1" % (s, l))
+            names.append("MADEV%d_%d" % (s, l))
+
+        # ── Regime Detection: Volatility Level ──
+        for d in [10, 20, 60]:
+            fields.append("Std($close/Ref($close,1)-1,%d)" % d)
+            names.append("REGIME_VOL%d" % d)
+
+        # Volatility ratio (short / long) — regime shift indicator
+        fields.append("Std($close/Ref($close,1)-1,5)/(Std($close/Ref($close,1)-1,60)+1e-12)")
+        names.append("REGIME_VOLRAT")
+
+        # ── Regime: New Highs / New Lows ──
+        for d in [20, 60]:
+            fields.append("($close-Max($high,%d))/$close" % d)
+            names.append("NEWHIGH%d" % d)
+            fields.append("($close-Min($low,%d))/$close" % d)
+            names.append("NEWLOW%d" % d)
+
+        # ── Drawdown from peak ──
+        for d in [20, 60]:
+            fields.append("$close/Max($high,%d)-1" % d)
+            names.append("DRAWDOWN%d" % d)
+
+        # ── Volume Regime ──
+        fields.append("Mean($volume,5)/(Mean($volume,60)+1e-12)")
+        names.append("VOLREGIME_5_60")
+        fields.append("Mean($volume,20)/(Mean($volume,60)+1e-12)")
+        names.append("VOLREGIME_20_60")
+
+        # ── Up/Down Momentum Asymmetry (RSI-style) ──
+        for d in [10, 20]:
+            fields.append(
+                "Sum(Greater($close-Ref($close,1),0),{d})"
+                "/(Sum(Abs($close-Ref($close,1)),{d})+1e-12)".format(d=d)
+            )
+            names.append("MOMASYM%d" % d)
+
+        return fields, names
+
+
 class Alpha360DL(QlibDataLoader):
     """Dataloader to get Alpha360"""
 
