@@ -16,6 +16,7 @@ from .rule_strategy import (
 
 from .cost_control import SoftTopkStrategy
 from .bollinger_mr_strategy import BollingerMeanReversionStrategy
+from .signal_threshold_strategy import SignalThresholdStrategy
 
 
 __all__ = [
@@ -27,4 +28,5 @@ __all__ = [
     "SBBStrategyEMA",
     "SoftTopkStrategy",
     "BollingerMeanReversionStrategy",
+    "SignalThresholdStrategy",
 ]
