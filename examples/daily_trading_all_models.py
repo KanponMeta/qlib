@@ -5,10 +5,11 @@
 按 ICIR 指标自动选出 Top-N 模型，IC 加权集成后用于实战交易。
 
 Usage:
-    # 1. 跑 benchmark：训练所有可用模型并评估
+    # 1. 跑 benchmark：训练所有可用模型并评估（默认 dataset=all，每个模型的所有数据集配置都会参与）
     python daily_trading_all_models.py run_benchmark --instruments=csi300
 
-    # 只跑 Alpha360 模型
+    # 只跑特定数据集的模型
+    python daily_trading_all_models.py run_benchmark --dataset=Alpha158
     python daily_trading_all_models.py run_benchmark --dataset=Alpha360
 
     # 只跑指定模型
@@ -20,7 +21,7 @@ Usage:
     # 3. 日常预测（从缓存加载）
     python daily_trading_all_models.py predict
 
-    # 查看可用模型
+    # 查看所有可用模型
     python daily_trading_all_models.py list_models
 """
 
@@ -57,7 +58,9 @@ DEFAULT_PROVIDER_URI = "~/.qlib/qlib_data/cn_data"
 DEFAULT_BENCHMARK = "SH000300"
 EXPERIMENT_PREFIX = "benchmark"
 
-SKIP_MODELS = {"Bollinger", "TFT", "GeneralPtNN", "DoubleEnsembleNotice"}
+SKIP_MODELS = set()
+
+VARIANT_FILTERS = ("csi500", "multi_freq", "configurable", "multi_pass", "early_stop", "_full")
 
 
 # ============================================================
@@ -92,6 +95,8 @@ def _detect_dependency(model_config):
         checks.append("xgboost")
     if "gbdt" in module_path or model_class == "LGBModel":
         checks.append("lightgbm")
+    if "double_ensemble" in module_path:
+        checks.append("lightgbm")
     if "tensorflow" in module_path or module_path == "tft":
         checks.append("tensorflow")
 
@@ -112,14 +117,15 @@ def _normalize_models_arg(models):
     return None
 
 
-def _scan_benchmarks(dataset="Alpha158", models="all"):
+def _scan_benchmarks(dataset="all", models="all"):
     """
     扫描 benchmarks/ 目录，返回匹配的 YAML 配置列表。
 
     Parameters
     ----------
     dataset : str
-        数据集过滤，"Alpha158" 或 "Alpha360"
+        数据集过滤，"all" 扫描每个目录下所有有效配置（如 Alpha158、Alpha360 等），
+        或 "Alpha158" / "Alpha360" 只扫描对应数据集
     models : str, list, or tuple
         模型过滤，"all" 或逗号分隔/列表形式的模型目录名
 
@@ -132,6 +138,7 @@ def _scan_benchmarks(dataset="Alpha158", models="all"):
         return []
 
     selected_models = _normalize_models_arg(models)
+    is_all = isinstance(dataset, str) and dataset.lower() == "all"
 
     results = []
     for model_dir in sorted(BENCHMARKS_DIR.iterdir()):
@@ -145,18 +152,18 @@ def _scan_benchmarks(dataset="Alpha158", models="all"):
         if selected_models and dir_name not in selected_models:
             continue
 
-        for yaml_file in sorted(model_dir.glob("workflow_config_*" + dataset + "*.yaml")):
-            if "csi500" in yaml_file.name or "multi_freq" in yaml_file.name:
-                continue
-            if "configurable" in yaml_file.name:
-                continue
-            if "multi_pass" in yaml_file.name:
-                continue
-            if "early_stop" in yaml_file.name:
-                continue
-            if "_full" in yaml_file.name:
-                continue
+        if is_all:
+            candidates = sorted(model_dir.glob("workflow_config_*.yaml"))
+        else:
+            candidates = sorted(model_dir.glob(f"workflow_config_*{dataset}*.yaml"))
 
+        valid = [yf for yf in candidates
+                 if not any(tag in yf.name for tag in VARIANT_FILTERS)]
+
+        if not valid:
+            continue
+
+        for yaml_file in valid:
             try:
                 config = _load_yaml(yaml_file)
             except Exception as e:
@@ -166,7 +173,13 @@ def _scan_benchmarks(dataset="Alpha158", models="all"):
             if "task" not in config:
                 continue
 
-            exp_name = f"{dir_name}_{dataset}"
+            handler_cls = (config.get("task", {}).get("dataset", {}).get("kwargs", {})
+                           .get("handler", {}).get("class", ""))
+            if handler_cls and handler_cls not in ("DataHandlerLP",):
+                exp_name = f"{dir_name}_{handler_cls}"
+            else:
+                exp_name = dir_name
+
             results.append({
                 "name": exp_name,
                 "dir_name": dir_name,
@@ -477,7 +490,7 @@ class EnsembleTrading:
 
     def run_benchmark(
         self,
-        dataset="Alpha158",
+        dataset="all",
         models="all",
         instruments="csi300",
         start_time="2018-01-01",
@@ -495,7 +508,8 @@ class EnsembleTrading:
         Parameters
         ----------
         dataset : str
-            数据集，"Alpha158" 或 "Alpha360"
+            数据集，"all" 扫描每个模型目录下所有有效配置（如 Alpha158、Alpha360 等），
+            或 "Alpha158" / "Alpha360" 只扫描对应数据集
         models : str
             模型筛选，"all" 或逗号分隔的模型目录名（如 "LightGBM,LSTM,GRU"）
         instruments : str
@@ -551,14 +565,26 @@ class EnsembleTrading:
                 train_end, valid_start, valid_end, test_start,
             )
 
+            records = config["task"].get("record", [])
+            if isinstance(records, dict):
+                records = [records]
+
+            has_sig_ana = any(r.get("class") == "SigAnaRecord" for r in records)
+            if not has_sig_ana:
+                sig_idx = next(
+                    (i for i, r in enumerate(records) if r.get("class") == "SignalRecord"),
+                    len(records) - 1,
+                )
+                records.insert(sig_idx + 1, {
+                    "class": "SigAnaRecord",
+                    "module_path": "qlib.workflow.record_temp",
+                    "kwargs": {"ana_long_short": False, "ann_scaler": 252},
+                })
+
             if skip_backtest:
-                records = config["task"].get("record", [])
-                if isinstance(records, dict):
-                    records = [records]
-                config["task"]["record"] = [
-                    r for r in records
-                    if r.get("class", "") != "PortAnaRecord"
-                ]
+                records = [r for r in records if r.get("class", "") != "PortAnaRecord"]
+
+            config["task"]["record"] = records
 
             print(f"\n  [{name}] ({model_class}) 开始训练...")
             t0 = time.time()
@@ -892,14 +918,14 @@ class EnsembleTrading:
     # 命令: list_models
     # ----------------------------------------------------------
 
-    def list_models(self, dataset="Alpha158"):
+    def list_models(self, dataset="all"):
         """
         列出 benchmarks/ 中所有可用模型。
 
         Parameters
         ----------
         dataset : str
-            筛选数据集，"Alpha158" 或 "Alpha360"
+            筛选数据集，"all" 列出全部，或 "Alpha158" / "Alpha360" 只列对应数据集
         """
         _print_separator(f"Benchmark 模型列表 ({dataset})")
 

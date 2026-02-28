@@ -28,6 +28,12 @@ examples/rl/checkpoints/
 examples/rl/outputs/
 examples/rl_order_execution/data/
 examples/rl_order_execution/outputs/
+examples/output
+examples/daily_trading/output
+examples/catboost_info
+examples/model_cache
+examples/model_cache/cache_meta.json
+
 
 *.egg-info/
 

@@ -167,7 +167,7 @@ def update(
     if not (qlib_path / "calendars" / "day.txt").exists():
         raise FileNotFoundError(f"找不到 Qlib 数据: {qlib_path}")
 
-    token = token or os.environ.get("TUSHARE_TOKEN", "")
+    token = token or os.environ.get("TUSHARE_TOKEN", "b138f18e2a87a1b6fb5db9315a4e29e0a22ff63b560dbd3e775c52da")
     if not token:
         raise SystemExit(
             "未提供 Tushare Token。\n"
