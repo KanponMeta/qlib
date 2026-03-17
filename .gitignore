@@ -58,3 +58,7 @@ tags
 .aider*
 
 .specstory/
+catboost_info/
+output/
+model_cache/
+logs/

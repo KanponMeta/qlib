@@ -1,21 +1,26 @@
 """
 多模型 Benchmark 选优与集成交易信号脚本
 
-直接读取 benchmarks/ 目录中的 YAML 配置，训练和评估所有可用模型，
-按 ICIR 指标自动选出 Top-N 模型，IC 加权集成后用于实战交易。
+直接读取 benchmarks/ 目录中的 YAML 配置，训练和评估所有可用模型（含 ML 模型
+和规则型技术指标模型），在统一回测条件下比较投资组合回报，自动选出 Top-N ML
+模型并 IC 加权集成用于实战交易。
 
 Usage:
-    # 1. 跑 benchmark：训练所有可用模型并评估（默认 dataset=all，每个模型的所有数据集配置都会参与）
-    python daily_trading_all_models.py run_benchmark --instruments=csi300
+    # 1. 跑 benchmark：训练所有可用模型并评估（默认 dataset=all）
+    screen -L -S mysession
+    screen -L -S mysession --instruments=csi300
+
+    # 按不同指标排名
+    python daily_trading_all_models.py run_benchmark --rank_by=sharpe
+    python daily_trading_all_models.py run_benchmark --rank_by=ar
 
     # 只跑特定数据集的模型
     python daily_trading_all_models.py run_benchmark --dataset=Alpha158
-    python daily_trading_all_models.py run_benchmark --dataset=Alpha360
 
     # 只跑指定模型
     python daily_trading_all_models.py run_benchmark --models="LightGBM,LSTM,GRU"
 
-    # 2. 选出最优模型并生成集成交易信号
+    # 2. 选出最优 ML 模型并生成集成交易信号
     python daily_trading_all_models.py select_and_predict --top_n=5
 
     # 3. 日常预测（从缓存加载）
@@ -29,8 +34,9 @@ import copy
 import json
 import time
 import pickle
+import logging
 import importlib
-import traceback
+
 import numpy as np
 import pandas as pd
 import fire
@@ -47,6 +53,27 @@ from qlib.log import get_module_logger
 
 logger = get_module_logger("EnsembleTrading")
 
+
+def _setup_file_logging(log_dir="./logs"):
+    """为 logger 添加按日期分类的文件日志。"""
+    log_path = Path(log_dir)
+    log_path.mkdir(parents=True, exist_ok=True)
+
+    log_file = log_path / f"{datetime.now():%Y-%m-%d}.log"
+    fh = logging.FileHandler(log_file, encoding="utf-8")
+    fh.setLevel(logging.DEBUG)
+    fh.setFormatter(
+        logging.Formatter(
+            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+    )
+    logging.getLogger().addHandler(fh)
+    logger.info(f"日志文件: {log_file}")
+
+
+_setup_file_logging()
+
 # ============================================================
 # 常量
 # ============================================================
@@ -62,6 +89,8 @@ SKIP_MODELS = set()
 
 VARIANT_FILTERS = ("csi500", "multi_freq", "configurable", "multi_pass", "early_stop", "_full")
 
+NON_ML_MODEL_CLASSES = {"FeatureSignalModel"}
+
 
 # ============================================================
 # YAML 扫描与解析
@@ -73,6 +102,12 @@ def _load_yaml(yaml_path):
     loader = YAML(typ="safe", pure=True)
     with open(yaml_path, "r") as f:
         return loader.load(f)
+
+
+def _is_non_ml_model(config):
+    """检测是否为非 ML 模型（如纯技术指标策略），用于标注模型类型。"""
+    model_class = config.get("task", {}).get("model", {}).get("class", "")
+    return model_class in NON_ML_MODEL_CLASSES
 
 
 def _detect_dependency(model_config):
@@ -105,6 +140,45 @@ def _detect_dependency(model_config):
             importlib.import_module(pkg)
         except ImportError:
             return False, pkg
+
+    try:
+        importlib.import_module(module_path)
+    except ImportError:
+        # Fallback: for local qlib modules, check file existence
+        if module_path.startswith("qlib."):
+            rel = module_path.replace(".", "/") + ".py"
+            if (SCRIPT_DIR.parent / rel).exists():
+                return True, None
+        return False, module_path
+    except Exception:
+        pass
+
+    return True, None
+
+
+def _check_file_dependencies(model_config, yaml_dir):
+    """
+    检查模型配置中引用的外部文件是否存在。
+
+    Returns
+    -------
+    tuple : (ok: bool, missing_file: str or None)
+    """
+    kwargs = model_config.get("kwargs", {})
+    file_keys = ("model_path", "stock2concept", "stock_index", "pretrained_path")
+
+    for key in file_keys:
+        path_str = kwargs.get(key)
+        if not path_str:
+            continue
+        p = Path(path_str)
+        if not p.is_absolute():
+            candidates = [SCRIPT_DIR / p, yaml_dir / p, Path.cwd() / p]
+            if not any(c.exists() for c in candidates):
+                return False, f"{key}={path_str}"
+        elif not p.exists():
+            return False, f"{key}={path_str}"
+
     return True, None
 
 
@@ -187,6 +261,22 @@ def _scan_benchmarks(dataset="all", models="all"):
                 "config": config,
             })
 
+    seen_names = {}
+    for entry in results:
+        name = entry["name"]
+        if name in seen_names:
+            seen_names[name] += 1
+        else:
+            seen_names[name] = 1
+
+    duplicates = {n for n, cnt in seen_names.items() if cnt > 1}
+    if duplicates:
+        for entry in results:
+            if entry["name"] in duplicates:
+                model_cls = entry["config"]["task"]["model"].get("class", "")
+                stem = entry["yaml_path"].stem.replace("workflow_config_", "")
+                entry["name"] = f"{entry['dir_name']}_{stem}"
+
     return results
 
 
@@ -195,7 +285,7 @@ def _override_config(config, instruments, start_time, end_time,
     """
     用用户指定的时间段和股票池覆盖 YAML 配置中的默认值。
 
-    修改是 in-place 的。
+    修改是 in-place 的。保留原配置中非标准 segments（如 pretrain）。
     """
     task = config["task"]
     ds_kwargs = task["dataset"]["kwargs"]
@@ -203,15 +293,23 @@ def _override_config(config, instruments, start_time, end_time,
     handler_kwargs = ds_kwargs["handler"]["kwargs"]
     handler_kwargs["start_time"] = start_time
     handler_kwargs["end_time"] = end_time
-    handler_kwargs["fit_start_time"] = start_time
-    handler_kwargs["fit_end_time"] = train_end
     handler_kwargs["instruments"] = instruments
+    handler_class = ds_kwargs["handler"].get("class", "")
+    _supports_fit_time = handler_class not in ("DataHandlerLP", "DataHandler")
+    if _supports_fit_time and ("fit_start_time" in handler_kwargs or "learn_processors" in handler_kwargs):
+        handler_kwargs["fit_start_time"] = start_time
+        handler_kwargs["fit_end_time"] = train_end
 
-    ds_kwargs["segments"] = {
+    old_segments = ds_kwargs.get("segments", {})
+    new_segments = {
         "train": [start_time, train_end],
         "valid": [valid_start, valid_end],
         "test": [test_start, end_time],
     }
+    for key in old_segments:
+        if key not in new_segments:
+            new_segments[key] = old_segments[key]
+    ds_kwargs["segments"] = new_segments
 
     records = task.get("record", [])
     if isinstance(records, dict):
@@ -227,15 +325,118 @@ def _override_config(config, instruments, start_time, end_time,
         dhc = config["data_handler_config"]
         dhc["start_time"] = start_time
         dhc["end_time"] = end_time
-        dhc["fit_start_time"] = start_time
-        dhc["fit_end_time"] = train_end
         dhc["instruments"] = instruments
+        if _supports_fit_time and ("fit_start_time" in dhc or "learn_processors" in dhc):
+            dhc["fit_start_time"] = start_time
+            dhc["fit_end_time"] = train_end
 
     if "port_analysis_config" in config:
         pac = config["port_analysis_config"]
         if "backtest" in pac:
             pac["backtest"]["start_time"] = test_start
             pac["backtest"]["end_time"] = end_time
+
+
+# ============================================================
+# 规则型模型独立评估
+# ============================================================
+
+
+def _run_rule_model(config, exp_name, instruments, start_time, end_time,
+                    train_end, valid_start, valid_end, test_start,
+                    skip_backtest=False):
+    """
+    独立评估规则型模型（FeatureSignalModel），不走 task_train 流程。
+
+    规则型模型不需要训练，只需从特征公式产生信号后评估 IC/ICIR 和回测。
+    这里手动构建 DatasetH（不注入 fit_start_time），避免与 DataHandlerLP 的
+    兼容性问题。
+
+    Returns
+    -------
+    recorder : Recorder
+    """
+    from qlib.data.dataset import Dataset
+    from qlib.model.base import Model
+    from qlib.utils import fill_placeholder
+
+    task = copy.deepcopy(config["task"])
+
+    # --- 构建 handler 配置（移除 fit_start_time / fit_end_time） ---
+    handler_cfg = task["dataset"]["kwargs"]["handler"]
+    hkw = handler_cfg.get("kwargs", {})
+    hkw["start_time"] = start_time
+    hkw["end_time"] = end_time
+    hkw["instruments"] = instruments
+    hkw.pop("fit_start_time", None)
+    hkw.pop("fit_end_time", None)
+
+    # --- segments ---
+    segments = {
+        "train": [start_time, train_end],
+        "valid": [valid_start, valid_end],
+        "test": [test_start, end_time],
+    }
+    task["dataset"]["kwargs"]["segments"] = segments
+
+    # --- 创建 dataset 和 model ---
+    dataset = init_instance_by_config(task["dataset"], accept_types=Dataset)
+    model = init_instance_by_config(task["model"], accept_types=Model)
+    model.fit(dataset)
+
+    # --- 确保 record 包含 SigAnaRecord ---
+    records = task.get("record", [])
+    if isinstance(records, dict):
+        records = [records]
+
+    has_sig_ana = any(r.get("class") == "SigAnaRecord" for r in records)
+    if not has_sig_ana:
+        sig_idx = next(
+            (i for i, r in enumerate(records) if r.get("class") == "SignalRecord"),
+            len(records) - 1,
+        )
+        records.insert(sig_idx + 1, {
+            "class": "SigAnaRecord",
+            "module_path": "qlib.workflow.record_temp",
+            "kwargs": {"ana_long_short": False, "ann_scaler": 252},
+        })
+
+    if skip_backtest:
+        records = [r for r in records if r.get("class", "") != "PortAnaRecord"]
+
+    # --- 更新 backtest 时间 ---
+    for rec in records:
+        rec_kwargs = rec.get("kwargs", {})
+        port_cfg = rec_kwargs.get("config", None)
+        if port_cfg and "backtest" in port_cfg:
+            port_cfg["backtest"]["start_time"] = test_start
+            port_cfg["backtest"]["end_time"] = end_time
+
+    task["record"] = records
+
+    # --- 在 qlib experiment 中运行 ---
+    with R.start(experiment_name=exp_name):
+        recorder = R.get_recorder()
+        R.save_objects(**{"params.pkl": model})
+        R.save_objects(**{"task": task})
+        dataset.config(dump_all=False, recursive=True)
+        R.save_objects(**{"dataset": dataset})
+
+        placeholder_value = {"<MODEL>": model, "<DATASET>": dataset}
+        filled_task = fill_placeholder(copy.deepcopy(task), placeholder_value)
+
+        filled_records = filled_task.get("record", [])
+        if isinstance(filled_records, dict):
+            filled_records = [filled_records]
+        for record in filled_records:
+            r = init_instance_by_config(
+                record, recorder=recorder,
+                default_module="qlib.workflow.record_temp",
+                try_kwargs={"model": model, "dataset": dataset},
+            )
+            r.generate()
+
+    return recorder
 
 
 # ============================================================
@@ -501,9 +702,10 @@ class EnsembleTrading:
         test_start="2024-07-01",
         benchmark=DEFAULT_BENCHMARK,
         skip_backtest=False,
+        rank_by="icir",
     ):
         """
-        扫描 benchmarks/ 目录，训练所有可用模型并评估排名。
+        扫描 benchmarks/ 目录，训练所有可用模型（含 ML 和规则型）并评估排名。
 
         Parameters
         ----------
@@ -516,6 +718,8 @@ class EnsembleTrading:
             股票池
         skip_backtest : bool
             跳过单模型回测（加快速度）
+        rank_by : str
+            排名依据，可选 "icir"（默认）、"sharpe"、"ar"
         """
         if end_time is None:
             end_time = datetime.now().strftime("%Y-%m-%d")
@@ -529,32 +733,54 @@ class EnsembleTrading:
             return
 
         available = []
+        skipped_reasons = []
         for entry in configs:
-            model_cfg = entry["config"]["task"]["model"]
+            cfg = entry["config"]
+            name = entry["name"]
+
+            model_cfg = cfg["task"]["model"]
             ok, missing = _detect_dependency(model_cfg)
-            if ok:
-                available.append(entry)
-            else:
-                logger.warning(f"跳过 {entry['name']}: 缺少依赖 '{missing}'")
+            if not ok:
+                skipped_reasons.append((name, f"缺少依赖 '{missing}'"))
+                continue
+
+            ok, missing_file = _check_file_dependencies(model_cfg, entry["yaml_path"].parent)
+            if not ok:
+                skipped_reasons.append((name, f"缺少文件 {missing_file}"))
+                continue
+
+            available.append(entry)
+
+        if skipped_reasons:
+            print(f"  跳过的模型 ({len(skipped_reasons)}):")
+            for sname, reason in skipped_reasons:
+                print(f"    - {sname}: {reason}")
+                logger.warning(f"跳过 {sname}: {reason}")
 
         if not available:
             print("  没有可用的模型，请检查依赖。")
             return
+
+        ml_entries = [e for e in available if not _is_non_ml_model(e["config"])]
+        rule_entries = [e for e in available if _is_non_ml_model(e["config"])]
 
         print(f"  数据集:    {dataset}")
         print(f"  股票池:    {instruments}")
         print(f"  训练区间:  {start_time} ~ {train_end}")
         print(f"  验证区间:  {valid_start} ~ {valid_end}")
         print(f"  测试区间:  {test_start} ~ {end_time}")
-        print(f"  可用模型 ({len(available)}):")
+        print(f"  可用模型 ({len(available)}): ML={len(ml_entries)}, 规则型={len(rule_entries)}")
         for e in available:
-            print(f"    - {e['name']}  ({e['yaml_path'].name})")
+            tag = " [规则型]" if _is_non_ml_model(e["config"]) else ""
+            print(f"    - {e['name']}{tag}  ({e['yaml_path'].name})")
 
-        # 2. 逐个训练
-        _print_separator("步骤 2: 训练与评估")
         results = {}
 
-        for entry in available:
+        # 2a. ML 模型训练
+        if ml_entries:
+            _print_separator("步骤 2a: ML 模型训练与评估")
+
+        for entry in ml_entries:
             name = entry["name"]
             config = copy.deepcopy(entry["config"])
             exp_name = f"{EXPERIMENT_PREFIX}_{name}"
@@ -599,12 +825,18 @@ class EnsembleTrading:
                 rank_ic = metrics.get("Rank IC", 0.0)
                 rank_icir = metrics.get("Rank ICIR", 0.0)
 
+                ar = metrics.get("1day.excess_return_with_cost.annualized_return", None)
+                md = metrics.get("1day.excess_return_with_cost.max_drawdown", None)
+                ir = metrics.get("1day.excess_return_with_cost.information_ratio", None)
+
                 model_obj = recorder.load_object("params.pkl")
                 self._save_cache(name, model_obj, instruments)
 
                 results[name] = {
                     "ic": ic, "icir": icir,
                     "rank_ic": rank_ic, "rank_icir": rank_icir,
+                    "ar": ar, "mdd": md, "sharpe": ir,
+                    "model_type": "ML",
                     "elapsed": elapsed,
                     "experiment": exp_name,
                     "recorder_id": recorder.id,
@@ -613,30 +845,97 @@ class EnsembleTrading:
                     "handler_class": config["task"]["dataset"]["kwargs"]["handler"].get("class", "Alpha158"),
                 }
 
-                ar = metrics.get("1day.excess_return_with_cost.annualized_return", None)
-                md = metrics.get("1day.excess_return_with_cost.max_drawdown", None)
                 ar_str = f" AR={ar:+.4f}" if ar is not None else ""
                 md_str = f" MDD={md:+.4f}" if md is not None else ""
+                ir_str = f" Sharpe={ir:+.4f}" if ir is not None else ""
 
-                print(f"  [{name}] 完成 {elapsed:.1f}s | IC={ic:+.4f} ICIR={icir:+.4f} RankIC={rank_ic:+.4f} RankICIR={rank_icir:+.4f}{ar_str}{md_str}")
+                print(f"  [{name}] 完成 {elapsed:.1f}s | IC={ic:+.4f} ICIR={icir:+.4f} RankIC={rank_ic:+.4f} RankICIR={rank_icir:+.4f}{ar_str}{md_str}{ir_str}")
 
             except Exception as e:
                 elapsed = time.time() - t0
-                logger.error(f"[{name}] 训练失败 ({elapsed:.1f}s): {e}")
-                traceback.print_exc()
+                logger.exception(f"[{name}] 训练失败 ({elapsed:.1f}s): {e}")
+                print(f"  [{name}] 训练失败 ({elapsed:.1f}s): {e}")
+
+        # 2b. 规则型模型独立评估
+        if rule_entries:
+            _print_separator("步骤 2b: 规则型模型评估")
+
+        for entry in rule_entries:
+            name = entry["name"]
+            config = copy.deepcopy(entry["config"])
+            exp_name = f"{EXPERIMENT_PREFIX}_{name}"
+            model_class = config["task"]["model"].get("class", "?")
+
+            print(f"\n  [{name}] ({model_class} [规则型]) 开始评估...")
+            t0 = time.time()
+
+            try:
+                recorder = _run_rule_model(
+                    config, exp_name, instruments,
+                    start_time, end_time,
+                    train_end, valid_start, valid_end, test_start,
+                    skip_backtest=skip_backtest,
+                )
+                elapsed = time.time() - t0
+
+                metrics = recorder.list_metrics()
+                ic = metrics.get("IC", 0.0)
+                icir = metrics.get("ICIR", 0.0)
+                rank_ic = metrics.get("Rank IC", 0.0)
+                rank_icir = metrics.get("Rank ICIR", 0.0)
+
+                ar = metrics.get("1day.excess_return_with_cost.annualized_return", None)
+                md = metrics.get("1day.excess_return_with_cost.max_drawdown", None)
+                ir = metrics.get("1day.excess_return_with_cost.information_ratio", None)
+
+                results[name] = {
+                    "ic": ic, "icir": icir,
+                    "rank_ic": rank_ic, "rank_icir": rank_icir,
+                    "ar": ar, "mdd": md, "sharpe": ir,
+                    "model_type": "规则型",
+                    "elapsed": elapsed,
+                    "experiment": exp_name,
+                    "recorder_id": recorder.id,
+                    "yaml_path": str(entry["yaml_path"]),
+                    "dataset_class": config["task"]["dataset"].get("class", "DatasetH"),
+                    "handler_class": config["task"]["dataset"]["kwargs"]["handler"].get("class", "DataHandlerLP"),
+                }
+
+                ar_str = f" AR={ar:+.4f}" if ar is not None else ""
+                md_str = f" MDD={md:+.4f}" if md is not None else ""
+                ir_str = f" Sharpe={ir:+.4f}" if ir is not None else ""
+
+                print(f"  [{name}] 完成 {elapsed:.1f}s | IC={ic:+.4f} ICIR={icir:+.4f} RankIC={rank_ic:+.4f} RankICIR={rank_icir:+.4f}{ar_str}{md_str}{ir_str}")
+
+            except Exception as e:
+                elapsed = time.time() - t0
+                logger.exception(f"[{name}] 评估失败 ({elapsed:.1f}s): {e}")
+                print(f"  [{name}] 评估失败 ({elapsed:.1f}s): {e}")
 
         if not results:
             print("\n  所有模型训练失败。")
             return
 
         # 3. 排名
-        _print_separator("步骤 3: 模型排名（按 ICIR 降序）")
-        ranked = sorted(results.items(), key=lambda x: x[1]["icir"], reverse=True)
+        rank_key_map = {"icir": "icir", "sharpe": "sharpe", "ar": "ar"}
+        rank_key = rank_key_map.get(rank_by, "icir")
+        rank_label = {"icir": "ICIR", "sharpe": "Sharpe", "ar": "AR"}.get(rank_by, "ICIR")
 
-        print(f"\n  {'排名':>4s} {'模型':<25s} {'IC':>8s} {'ICIR':>8s} {'Rank IC':>8s} {'Rank ICIR':>10s} {'耗时':>8s}")
-        print(f"  {'-' * 75}")
+        _print_separator(f"步骤 3: 模型排名（按 {rank_label} 降序）")
+        ranked = sorted(
+            results.items(),
+            key=lambda x: x[1].get(rank_key) if x[1].get(rank_key) is not None else float("-inf"),
+            reverse=True,
+        )
+
+        print(f"\n  {'排名':>4s} {'模型':<30s} {'类型':<5s} {'IC':>8s} {'ICIR':>8s} {'Sharpe':>8s} {'AR':>8s} {'MDD':>8s} {'耗时':>8s}")
+        print(f"  {'-' * 95}")
         for i, (name, m) in enumerate(ranked, 1):
-            print(f"  {i:4d} {name:<25s} {m['ic']:>+8.4f} {m['icir']:>+8.4f} {m['rank_ic']:>+8.4f} {m['rank_icir']:>+10.4f} {m['elapsed']:>7.1f}s")
+            mt = m.get("model_type", "ML")
+            ar_s = f"{m['ar']:>+8.4f}" if m.get("ar") is not None else f"{'N/A':>8s}"
+            md_s = f"{m['mdd']:>+8.4f}" if m.get("mdd") is not None else f"{'N/A':>8s}"
+            sh_s = f"{m['sharpe']:>+8.4f}" if m.get("sharpe") is not None else f"{'N/A':>8s}"
+            print(f"  {i:4d} {name:<30s} {mt:<5s} {m['ic']:>+8.4f} {m['icir']:>+8.4f} {sh_s} {ar_s} {md_s} {m['elapsed']:>7.1f}s")
 
         # 4. 保存元数据
         cache_meta = {
@@ -702,15 +1001,21 @@ class EnsembleTrading:
         end_time = datetime.now().strftime("%Y-%m-%d")
         benchmark = meta.get("benchmark", DEFAULT_BENCHMARK)
 
-        # 1. 按 ICIR 排名，选 Top-N
-        _print_separator("步骤 1: 选出最优模型")
+        # 1. 按 ICIR 排名，选 Top-N（仅 ML 模型参与集成）
+        _print_separator("步骤 1: 选出最优 ML 模型")
         all_models = meta["models"]
-        ranked = sorted(all_models.items(), key=lambda x: x[1]["icir"], reverse=True)
+        ml_models = {n: m for n, m in all_models.items() if m.get("model_type", "ML") == "ML"}
+        rule_models = {n: m for n, m in all_models.items() if m.get("model_type", "ML") != "ML"}
+
+        ranked = sorted(ml_models.items(), key=lambda x: x[1]["icir"], reverse=True)
         top_models = ranked[:top_n]
 
-        print(f"  从 {len(all_models)} 个模型中选出 Top-{top_n}：")
+        print(f"  ML 模型: {len(ml_models)} 个, 规则型模型: {len(rule_models)} 个")
+        print(f"  从 {len(ml_models)} 个 ML 模型中选出 Top-{top_n} 用于集成：")
         for i, (name, m) in enumerate(top_models, 1):
             print(f"    {i}. {name}  ICIR={m['icir']:+.4f}  IC={m['ic']:+.4f}")
+        if rule_models:
+            print(f"  规则型模型不参与集成（信号量纲不同），但已包含在排名报告中。")
 
         # 2. 加载预测
         _print_separator("步骤 2: 加载模型预测")
@@ -748,8 +1053,7 @@ class EnsembleTrading:
             )
             self._print_backtest_summary(report, benchmark)
         except Exception as e:
-            logger.error(f"回测失败: {e}")
-            traceback.print_exc()
+            logger.exception(f"回测失败: {e}")
 
         # 5. 缓存 top 模型信息用于 predict
         top_meta = dict(meta)
@@ -873,8 +1177,7 @@ class EnsembleTrading:
                 print(f"  [{name}] 预测完成 ({len(pred)} 条)")
 
             except Exception as e:
-                logger.error(f"  [{name}] 预测失败: {e}")
-                traceback.print_exc()
+                logger.exception(f"  [{name}] 预测失败: {e}")
 
         if not predictions:
             print("  所有模型预测失败。")
@@ -935,11 +1238,22 @@ class EnsembleTrading:
         print(f"  {'-' * 80}")
 
         for entry in configs:
-            model_cfg = entry["config"]["task"]["model"]
-            ds_cls = entry["config"]["task"]["dataset"].get("class", "?")
+            cfg = entry["config"]
+            model_cfg = cfg["task"]["model"]
+            ds_cls = cfg["task"]["dataset"].get("class", "?")
+
             ok, missing = _detect_dependency(model_cfg)
-            status = "可用" if ok else f"缺 {missing}"
-            print(f"  {entry['name']:<25s} {model_cfg.get('class', '?'):>20s} {ds_cls:>14s} {(missing or '无'):>10s} {status:>6s}")
+            if ok:
+                ok_f, missing_f = _check_file_dependencies(model_cfg, entry["yaml_path"].parent)
+                if ok_f:
+                    mt = "规则型" if _is_non_ml_model(cfg) else "ML"
+                    status = f"可用({mt})"
+                else:
+                    status = f"缺文件"
+                    missing = missing_f
+            else:
+                status = f"缺 {missing}"
+            print(f"  {entry['name']:<25s} {model_cfg.get('class', '?'):>20s} {ds_cls:>14s} {(missing or '无'):>10s} {status:>10s}")
 
         meta = self._load_cache_meta()
         if meta and "models" in meta:

@@ -46,7 +46,7 @@ task:
             GPU: 0
             seed: 0
     dataset:
-        class: TSDatasetH
+        class: DatasetH
         module_path: qlib.data.dataset
         kwargs:
             handler:
@@ -57,7 +57,6 @@ task:
                 train: [2008-01-01, 2023-12-31]
                 valid: [2024-01-01, 2024-12-31]
                 test: [2025-01-01, 2026-01-16]
-            step_len: 60
     record:
         - class: SignalRecord
           module_path: qlib.workflow.record_temp

@@ -183,7 +183,7 @@ class DEnsembleModel(Model, FeatureInt):
         # calculate weights
         h["bins"] = pd.cut(h["h_value"], self.bins_sr)
         h_avg = h.groupby("bins", group_keys=False, observed=False)["h_value"].mean()
-        weights = pd.Series(np.zeros(N, dtype=float))
+        weights = pd.Series(np.zeros(N, dtype=float), index=loss_curve.index)
         for b in h_avg.index:
             weights[h["bins"] == b] = 1.0 / (self.decay**k_th * h_avg[b] + 0.1)
         return weights
@@ -251,7 +251,7 @@ class DEnsembleModel(Model, FeatureInt):
                 raise ValueError("LightGBM doesn't support multi-label training")
 
             N = x_train.shape[0]
-            loss_curve = pd.DataFrame(np.zeros((N, num_trees)))
+            loss_curve = pd.DataFrame(np.zeros((N, num_trees)), index=x_train.index)
             pred_tree = np.zeros(N, dtype=float)
             for i_tree in range(num_trees):
                 pred_tree += model.predict(x_train.values, start_iteration=i_tree, num_iteration=1)

@@ -21,6 +21,7 @@ GRU/LSTM 提取每只股票的时序隐表示，再在同一天样本间计算�
 from __future__ import division
 from __future__ import print_function
 
+import os
 import numpy as np
 import pandas as pd
 from typing import Text, Union
@@ -270,8 +271,11 @@ class GATs(Model):
             raise ValueError("unknown base model name `%s`" % self.base_model)
 
         if self.model_path is not None:
-            self.logger.info("Loading pretrained model...")
-            pretrained_model.load_state_dict(torch.load(self.model_path, map_location=self.device))
+            if os.path.isfile(self.model_path):
+                self.logger.info("Loading pretrained model...")
+                pretrained_model.load_state_dict(torch.load(self.model_path, map_location=self.device))
+            else:
+                self.logger.warning("Pretrained model not found at %s, training from scratch", self.model_path)
 
         model_dict = self.GAT_model.state_dict()
         pretrained_dict = {

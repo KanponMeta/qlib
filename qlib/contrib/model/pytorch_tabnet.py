@@ -17,6 +17,7 @@
 from __future__ import division
 from __future__ import print_function
 
+import os
 import numpy as np
 import pandas as pd
 from typing import Text, Union
@@ -169,11 +170,13 @@ class TabnetModel(Model):
         save_path=None,
     ):
         if self.pretrain:
-            # there is a  pretrained model, load the model
             self.logger.info("Pretrain...")
             self.pretrain_fn(dataset, self.pretrain_file)
-            self.logger.info("Load Pretrain model")
-            self.tabnet_model.load_state_dict(torch.load(self.pretrain_file, map_location=self.device))
+            if os.path.isfile(self.pretrain_file) and os.path.getsize(self.pretrain_file) > 0:
+                self.logger.info("Load Pretrain model")
+                self.tabnet_model.load_state_dict(torch.load(self.pretrain_file, map_location=self.device))
+            else:
+                self.logger.warning("Pretrain file invalid (possibly due to NaN loss), continuing with random init")
 
         # adding one more linear layer to fit the final output dimension
         self.tabnet_model = FinetuneModel(self.out_dim, self.final_out_dim, self.tabnet_model).to(self.device)

@@ -139,6 +139,11 @@ class Expression(abc.ABC):
 
         return Or(other, self)
 
+    def __neg__(self):
+        from .ops import Mul  # pylint: disable=C0415
+
+        return Mul(self, -1)
+
     def load(self, instrument, start_index, end_index, *args):
         """load  feature
         This function is responsible for loading feature/expression based on the expression engine.
